@@ -1,0 +1,330 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Project Cards CRUD (localStorage)</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    :root {
+      --panel-bg: color-mix(in srgb, #ffffff 92%, transparent);
+      --panel-border: color-mix(in srgb, #1b1b1b 18%, transparent);
+    }
+
+    body {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 1.25rem;
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      line-height: 1.5;
+    }
+
+    h1, h2 {
+      margin: 0 0 0.35rem;
+    }
+
+    .subtle {
+      color: color-mix(in srgb, currentColor 70%, black);
+      margin: 0 0 1rem;
+    }
+
+    .layout {
+      display: grid;
+      gap: 1rem;
+    }
+
+    @media (min-width: 960px) {
+      .layout {
+        grid-template-columns: 1.1fr 0.9fr;
+        align-items: start;
+      }
+    }
+
+    .panel {
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 12px;
+      padding: 1rem;
+      box-shadow: 0 1rem 2rem -1.2rem rgba(0,0,0,0.25);
+    }
+
+    .list {
+      display: grid;
+      gap: 0.65rem;
+      padding: 0;
+      list-style: none;
+    }
+
+    .card {
+      border: 1px dashed var(--panel-border);
+      border-radius: 10px;
+      padding: 0.75rem;
+      background: color-mix(in srgb, #ffffff 85%, transparent);
+      cursor: pointer;
+    }
+
+    .card.active {
+      border-color: #0a84ff;
+      box-shadow: 0 0 0 2px color-mix(in srgb, #0a84ff 30%, transparent);
+    }
+
+    .card h3 {
+      margin: 0 0 0.15rem;
+      font-size: 1.05rem;
+    }
+
+    .card .meta {
+      margin: 0;
+      color: color-mix(in srgb, currentColor 65%, black);
+      font-size: 0.95rem;
+    }
+
+    form {
+      display: grid;
+      gap: 0.65rem;
+    }
+
+    label {
+      font-weight: 600;
+      display: block;
+      margin-bottom: 0.1rem;
+    }
+
+    input[type="text"],
+    textarea {
+      width: 100%;
+      padding: 0.55rem 0.6rem;
+      border-radius: 8px;
+      border: 1px solid var(--panel-border);
+      background: color-mix(in srgb, #ffffff 90%, transparent);
+      font: inherit;
+    }
+
+    textarea {
+      min-height: 80px;
+      resize: vertical;
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-top: 0.25rem;
+    }
+
+    button {
+      border: 1px solid var(--panel-border);
+      border-radius: 10px;
+      padding: 0.55rem 0.9rem;
+      background: color-mix(in srgb, #0a84ff 12%, #ffffff 88%);
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    button.secondary {
+      background: color-mix(in srgb, #ffffff 94%, transparent);
+    }
+
+    .note {
+      font-size: 0.95rem;
+      color: color-mix(in srgb, currentColor 70%, black);
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Project Cards CRUD</h1>
+    <p class="subtle">Manage the localStorage-backed project list used by <code>project-card</code>. Changes will show the next time cards load.</p>
+    <p class="note">Tip: local data is stored under <code>localStorage["projects"]</code>. This page does not sync to JSONBin.</p>
+  </header>
+
+  <main class="layout">
+    <section class="panel" aria-label="Existing projects">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;">
+        <h2 style="margin:0;">Current Entries</h2>
+        <button id="reload" type="button" class="secondary">Reload from Storage</button>
+      </div>
+      <ul id="project-list" class="list" role="list" aria-live="polite"></ul>
+    </section>
+
+    <section class="panel" aria-label="Edit project">
+      <h2>Edit or Add</h2>
+      <form id="project-form">
+        <input type="hidden" id="project-index" value="">
+        <div>
+          <label for="title">Title</label>
+          <input id="title" name="title" type="text" required placeholder="Project title">
+        </div>
+        <div>
+          <label for="summary">Summary</label>
+          <textarea id="summary" name="summary" placeholder="Short description"></textarea>
+        </div>
+        <div>
+          <label for="link">Link</label>
+          <input id="link" name="link" type="text" placeholder="https://example.com">
+        </div>
+        <div>
+          <label for="linkLabel">Link Label</label>
+          <input id="linkLabel" name="linkLabel" type="text" placeholder="Read more">
+        </div>
+        <div>
+          <label for="imgSrc">Image src</label>
+          <input id="imgSrc" name="imgSrc" type="text" placeholder="andrew-neel-cckf4TsHAuw-unsplash.jpg">
+        </div>
+        <div>
+          <label for="imgAlt">Image alt</label>
+          <input id="imgAlt" name="imgAlt" type="text" placeholder="Alt text for the image">
+        </div>
+        <div>
+          <label for="tags">Tags (comma-separated)</label>
+          <input id="tags" name="tags" type="text" placeholder="Web Components, Offline-first">
+        </div>
+        <div class="actions">
+          <button id="save" type="submit">Save / Upsert</button>
+          <button id="delete" type="button" class="secondary">Delete</button>
+          <button id="reset" type="button" class="secondary">Reset Form</button>
+        </div>
+      </form>
+    </section>
+  </main>
+
+  <script type="module">
+    const listEl = document.getElementById('project-list');
+    const reloadBtn = document.getElementById('reload');
+    const form = document.getElementById('project-form');
+    const indexInput = document.getElementById('project-index');
+    const deleteBtn = document.getElementById('delete');
+    const resetBtn = document.getElementById('reset');
+
+    function loadProjects() {
+      try {
+        const raw = localStorage.getItem('projects');
+        const parsed = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed) ? parsed : [];
+      } catch (err) {
+        console.info('Failed to parse projects from localStorage', err);
+        return [];
+      }
+    }
+
+    function saveProjects(data) {
+      localStorage.setItem('projects', JSON.stringify(data));
+    }
+
+    function projectFromForm() {
+      return {
+        title: form.title.value.trim(),
+        summary: form.summary.value.trim(),
+        link: form.link.value.trim(),
+        linkLabel: form.linkLabel.value.trim() || 'Read more',
+        image: {
+          src: form.imgSrc.value.trim() || 'andrew-neel-cckf4TsHAuw-unsplash.jpg',
+          alt: form.imgAlt.value.trim() || 'Project illustration'
+        },
+        tags: form.tags.value.split(',').map(t => t.trim()).filter(Boolean)
+      };
+    }
+
+    function fillForm(project, index = '') {
+      indexInput.value = index;
+      form.title.value = project?.title || '';
+      form.summary.value = project?.summary || '';
+      form.link.value = project?.link || '';
+      form.linkLabel.value = project?.linkLabel || '';
+      form.imgSrc.value = project?.image?.src || '';
+      form.imgAlt.value = project?.image?.alt || '';
+      form.tags.value = Array.isArray(project?.tags) ? project.tags.join(', ') : '';
+    }
+
+    function renderList(projects) {
+      listEl.innerHTML = '';
+      if (!projects.length) {
+        const li = document.createElement('li');
+        li.textContent = 'No projects stored in localStorage.';
+        listEl.appendChild(li);
+        return;
+      }
+
+      projects.forEach((proj, idx) => {
+        const li = document.createElement('li');
+        const card = document.createElement('article');
+        card.className = 'card';
+        card.tabIndex = 0;
+        card.dataset.index = idx;
+        card.innerHTML = `
+          <h3>${proj.title || 'Untitled'}</h3>
+          <p class="meta">${proj.summary || 'No summary provided.'}</p>
+        `;
+        card.addEventListener('click', () => selectProject(idx));
+        card.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            selectProject(idx);
+          }
+        });
+        li.appendChild(card);
+        listEl.appendChild(li);
+      });
+
+      highlightActive();
+    }
+
+    function highlightActive() {
+      const active = indexInput.value;
+      document.querySelectorAll('.card').forEach((c) => {
+        c.classList.toggle('active', `${c.dataset.index}` === active);
+      });
+    }
+
+    function selectProject(index) {
+      const projects = loadProjects();
+      fillForm(projects[index], index);
+      highlightActive();
+    }
+
+    function resetForm() {
+      fillForm(null, '');
+      highlightActive();
+    }
+
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const data = projectFromForm();
+      if (!data.title) {
+        alert('Title is required');
+        return;
+      }
+      const projects = loadProjects();
+      const idx = indexInput.value !== '' ? Number(indexInput.value) : -1;
+      if (idx >= 0 && idx < projects.length) {
+        projects[idx] = data;
+      } else {
+        projects.push(data);
+      }
+      saveProjects(projects);
+      renderList(projects);
+      fillForm(data, idx >= 0 ? idx : projects.length - 1);
+      highlightActive();
+    });
+
+    deleteBtn.addEventListener('click', () => {
+      const idx = indexInput.value !== '' ? Number(indexInput.value) : -1;
+      if (idx < 0) return;
+      const projects = loadProjects();
+      projects.splice(idx, 1);
+      saveProjects(projects);
+      renderList(projects);
+      resetForm();
+    });
+
+    resetBtn.addEventListener('click', resetForm);
+    reloadBtn.addEventListener('click', () => {
+      renderList(loadProjects());
+      resetForm();
+    });
+
+    renderList(loadProjects());
+  </script>
+</body>
+</html>
