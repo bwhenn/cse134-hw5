@@ -29,41 +29,17 @@
     <!-- Projects -->
     <section id="projects" class="section projects-section">
       <h2>Projects</h2>
-      <picture>
-        <source
-        srcset="samsung-memory-us-7kEP4yJY5Bo-unsplash.jpg"
-        type="image/jpeg"
-        media="(max-width: 480px)"
-        />
-        <source
-        srcset="samsung-memory-us-7kEP4yJY5Bo-unsplash.jpg"
-        type="image/jpeg"
-        media="(max-width: 1024px)"
-        />
-        <img
-        src="samsung-memory-us-7kEP4yJY5Bo-unsplash.jpg"
-        alt="Person inserting an SD card into a laptop connected to an external SSD drive"
-        loading="lazy"
-        width="1600" height="900"
-        sizes="(max-width:480px) 100vw, (max-width:1024px) 92vw, 70rem"
-        />
-      </picture>
-      <ul class="cards">
-        <li>
-          <div class="card">
-            <strong>Developer Journal</strong> — Local-first web app with reusable web components.
-            <br>
-            <span>Web</span> <span>Perf</span> <span>Offline</span>
-          </div>
-        </li>
-        <li>
-          <div class="card">
-            <strong>Route-Mood Playlist Generator</strong> — Curates Spotify playlists from travel routes.
-            <br>
-            <span>Python</span> <span>API</span> <span>Music</span>
-          </div>
-        </li>
-      </ul>
+      <p class="projects-intro">
+        Each project card below is a standalone Custom Element so data can be injected from localStorage, JSON, or any other source without touching the markup.
+      </p>
+      <div class="project-controls">
+        <button id="load-local" type="button">Load Local</button>
+        <button id="load-remote" type="button">Load Remote</button>
+      </div>
+      <div id="project-grid" class="project-grid" role="list" aria-label="Featured projects rendered with custom elements"></div>
+      <noscript>
+        <p>Enable JavaScript to view interactive project cards.</p>
+      </noscript>
     </section>
 
     <!-- Experience -->
@@ -121,6 +97,378 @@
       <p>Please enable JavaScript.</p>
     </noscript>
   </footer>
+
+  <script type="module">
+    const JSONBIN_ENDPOINT = 'https://api.jsonbin.io/v3/b/6924f88243b1c97be9c32339';
+    const JSONBIN_READ_KEY = '';
+    const JSONBIN_WRITE_KEY = '$2a$10$nKCqesAirFGeEpGQOKLo1eVE.TytqXtMUH1JM.H.5fUvbe0TQnJT.';
+    const loadLocalBtn = document.getElementById('load-local');
+    const loadRemoteBtn = document.getElementById('load-remote');
+
+    const projectCardTemplate = document.createElement('template');
+    projectCardTemplate.innerHTML = `
+      <style>
+        :host {
+          display: block;
+          color: inherit;
+          --card-bg: var(--project-card-bg, color-mix(in srgb, currentColor 6%, transparent));
+          --card-border: var(--project-card-border, color-mix(in srgb, currentColor 30%, transparent));
+          --card-radius: var(--project-card-radius, 1rem);
+          --card-shadow: var(--project-card-shadow, 0 1rem 2rem -1.25rem rgba(0, 0, 0, 0.3));
+          --card-shadow-hover: var(--project-card-shadow-hover, 0 1.5rem 2.5rem -1.25rem rgba(0, 0, 0, 0.4));
+          --card-padding: var(--project-card-padding, 1.5rem);
+          --card-media-bg: var(--project-card-media-bg, color-mix(in srgb, currentColor 12%, transparent));
+          --card-tag-bg: var(--project-card-tag-bg, color-mix(in srgb, currentColor 16%, transparent));
+          --card-tag-border: var(--project-card-tag-border, color-mix(in srgb, currentColor 35%, transparent));
+        }
+
+        article {
+          display: flex;
+          flex-direction: column;
+          gap: 0.85rem;
+          padding: var(--card-padding);
+          border-radius: var(--card-radius);
+          border: 1px solid var(--card-border);
+          background: var(--card-bg);
+          box-shadow: var(--card-shadow);
+          min-height: 100%;
+          transition: transform 180ms ease, box-shadow 180ms ease;
+        }
+
+        article:focus-within,
+        article:hover {
+          transform: translateY(-4px);
+          box-shadow: var(--card-shadow-hover);
+        }
+
+        .media {
+          border-radius: calc(var(--card-radius) * 0.75);
+          overflow: hidden;
+          aspect-ratio: 16 / 9;
+          background: var(--card-media-bg);
+        }
+
+        picture > img {
+          width: 100%;
+          height: 100%;
+          object-fit: cover;
+          display: block;
+        }
+
+        h2 {
+          margin: 0;
+          font-size: 1.35rem;
+          line-height: 1.2;
+        }
+
+        .summary {
+          margin: 0;
+          color: color-mix(in srgb, currentColor 75%, black);
+        }
+
+        .tags {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 0.4rem;
+          padding: 0;
+          margin: 0;
+          list-style: none;
+        }
+
+        .tags li {
+          font-size: 0.85rem;
+          padding: 0.2rem 0.55rem;
+          border-radius: 999px;
+          background: var(--card-tag-bg);
+          border: 1px solid var(--card-tag-border);
+        }
+
+        .cta {
+          margin-top: auto;
+          text-decoration: none;
+          font-weight: 600;
+          color: inherit;
+          display: inline-flex;
+          align-items: center;
+          gap: 0.35rem;
+        }
+
+        .cta::after {
+          content: '↗';
+          font-size: 0.95rem;
+        }
+      </style>
+      <article part="card">
+        <picture class="media" part="media"></picture>
+        <div class="body" part="body">
+          <h2 part="title"></h2>
+          <p class="summary" part="summary"></p>
+          <ul class="tags" part="tags"></ul>
+          <a class="cta" part="link" target="_blank" rel="noopener"></a>
+        </div>
+      </article>
+    `;
+
+    class ProjectCard extends HTMLElement {
+      static get observedAttributes() {
+        return ['title', 'summary', 'link', 'link-label', 'img', 'imgalt', 'tags'];
+      }
+
+      constructor() {
+        super();
+        this.attachShadow({ mode: 'open' }).appendChild(projectCardTemplate.content.cloneNode(true));
+        this._elements = {
+          picture: this.shadowRoot.querySelector('picture'),
+          title: this.shadowRoot.querySelector('h2'),
+          summary: this.shadowRoot.querySelector('.summary'),
+          tags: this.shadowRoot.querySelector('.tags'),
+          cta: this.shadowRoot.querySelector('.cta'),
+        };
+        this._data = null;
+      }
+
+      set data(value) {
+        this._data = value;
+        this.render();
+      }
+
+      get data() {
+        return this._data;
+      }
+
+      attributeChangedCallback() {
+        this.render();
+      }
+
+      connectedCallback() {
+        this.render();
+      }
+
+      render() {
+        const source = {
+          title: this.getAttribute('title') ?? this._data?.title,
+          summary: this.getAttribute('summary') ?? this._data?.summary,
+          link: this.getAttribute('link') ?? this._data?.link,
+          linkLabel: this.getAttribute('link-label') ?? this._data?.linkLabel ?? 'Read more',
+          image: this._resolveImage(),
+          tags: this._resolveTags(),
+        };
+
+        this._elements.title.textContent = source.title || 'Untitled Project';
+        this._elements.summary.textContent = source.summary || 'Details coming soon.';
+        this._renderPicture(source.image);
+        this._renderTags(source.tags);
+
+        const link = source.link || '#';
+        this._elements.cta.href = link;
+        this._elements.cta.textContent = source.linkLabel;
+        if (link === '#') {
+          this._elements.cta.setAttribute('aria-disabled', 'true');
+        } else {
+          this._elements.cta.removeAttribute('aria-disabled');
+        }
+      }
+
+      _resolveImage() {
+        const image = this._data?.image ?? {};
+        return {
+          alt: this.getAttribute('imgalt') ?? image.alt ?? 'Project illustration',
+          src: this.getAttribute('img') ?? image.src ?? 'andrew-neel-cckf4TsHAuw-unsplash.jpg',
+          sources: Array.isArray(image.sources) ? image.sources : [],
+        };
+      }
+
+      _resolveTags() {
+        const attrTags = this.getAttribute('tags');
+        if (attrTags) {
+          return attrTags.split(',').map((tag) => tag.trim()).filter(Boolean);
+        }
+        if (Array.isArray(this._data?.tags)) {
+          return this._data.tags;
+        }
+        return [];
+      }
+
+      _renderPicture(image) {
+        const picture = this._elements.picture;
+        picture.innerHTML = '';
+        image.sources.forEach((sourceDef) => {
+          if (!sourceDef?.srcset) return;
+          const source = document.createElement('source');
+          source.srcset = sourceDef.srcset;
+          if (sourceDef.type) source.type = sourceDef.type;
+          if (sourceDef.media) source.media = sourceDef.media;
+          picture.appendChild(source);
+        });
+
+        const img = document.createElement('img');
+        img.loading = 'lazy';
+        img.decoding = 'async';
+        img.src = image.src;
+        img.alt = image.alt;
+        picture.appendChild(img);
+      }
+
+      _renderTags(tags) {
+        const list = this._elements.tags;
+        list.innerHTML = '';
+        tags.forEach((tag) => {
+          const li = document.createElement('li');
+          li.textContent = tag;
+          list.appendChild(li);
+        });
+        this._elements.tags.toggleAttribute('hidden', tags.length === 0);
+      }
+    }
+
+    customElements.define('project-card', ProjectCard);
+
+    const projectList = document.getElementById('project-grid');
+    const defaultProjects = [
+      {
+        title: 'Neural Field Guide',
+        summary: 'A progressive web experience that translates field recordings into dynamic particle art using TensorFlow.js and Web Audio.',
+        link: 'https://example.com/neural-field-guide',
+        linkLabel: 'Explore the visualizer',
+        image: {
+          src: 'samsung-memory-us-7kEP4yJY5Bo-unsplash.jpg',
+          alt: 'Laptop connected to an external SSD capturing live data streams.',
+        },
+        tags: ['Web Components', 'Audio', 'TensorFlow.js'],
+      },
+      {
+        title: 'Stratus Sense Dashboard',
+        summary: 'Edge telemetry toolkit that syncs drone inspections to the browser using background sync and IndexedDB queues.',
+        link: 'https://example.com/stratus-sense',
+        linkLabel: 'Review the toolkit',
+        image: {
+          src: 'andrew-neel-cckf4TsHAuw-unsplash.jpg',
+          alt: 'Notebook and laptop laid out for mission planning.',
+        },
+        tags: ['Offline-first', 'Data Viz', 'Service Workers'],
+      },
+      {
+        title: 'Habitat Caretaker',
+        summary: 'IoT greenhouse assistant that forecasts interventions by combining NOAA feeds with on-device anomaly detection.',
+        link: 'https://example.com/habitat-caretaker',
+        linkLabel: 'Read the case study',
+        image: {
+          src: 'https://images.unsplash.com/photo-1451187580459-43490279c0fa?auto=format&fit=crop&w=1200&q=80',
+          alt: 'Close-up of a circuit board controlling sensors in a greenhouse.',
+          sources: [
+            { srcset: 'https://images.unsplash.com/photo-1451187580459-43490279c0fa?auto=format&fit=crop&w=900&q=65', media: '(max-width: 600px)', type: 'image/jpeg' },
+            { srcset: 'https://images.unsplash.com/photo-1451187580459-43490279c0fa?auto=format&fit=crop&w=1200&q=80', media: '(min-width: 601px)', type: 'image/jpeg' },
+          ],
+        },
+        tags: ['IoT', 'Forecasting', 'Automation'],
+      },
+    ];
+
+    function saveProjectsToLocal(projects) {
+      try {
+        localStorage.setItem('projects', JSON.stringify(projects));
+      } catch (error) {
+        console.info('Unable to save projects to localStorage.', error);
+      }
+    }
+
+    function getStoredProjects() {
+      try {
+        const raw = localStorage.getItem('projects');
+        const parsed = raw ? JSON.parse(raw) : null;
+        return Array.isArray(parsed) ? parsed : [];
+      } catch (error) {
+        console.info('Unable to load projects from localStorage.', error);
+        return [];
+      }
+    }
+
+    async function getJsonBinProjects() {
+      if (!JSONBIN_ENDPOINT) return [];
+      try {
+        const response = await fetch(JSONBIN_ENDPOINT, {
+          headers: JSONBIN_READ_KEY ? { 'X-Master-Key': JSONBIN_READ_KEY } : undefined,
+        });
+        if (!response.ok) throw new Error(`Failed to fetch ${JSONBIN_ENDPOINT}`);
+        const payload = await response.json();
+        const record = Array.isArray(payload) ? payload : payload?.record;
+        return Array.isArray(record) ? record : [];
+      } catch (error) {
+        console.info('JSONBin feed unavailable.', error);
+        return [];
+      }
+    }
+
+    async function syncProjectsToJsonBin(projects) {
+      if (!JSONBIN_ENDPOINT || !JSONBIN_WRITE_KEY) return;
+      try {
+        await fetch(JSONBIN_ENDPOINT, {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Master-Key': JSONBIN_WRITE_KEY,
+            'X-Bin-Versioning': 'false',
+          },
+          body: JSON.stringify(projects),
+        });
+      } catch (error) {
+        console.info('Unable to persist projects to JSONBin.', error);
+      }
+    }
+
+    function renderProjects(projects) {
+      if (!projectList) return;
+      projectList.innerHTML = '';
+      projects.forEach((project) => {
+        const card = document.createElement('project-card');
+        card.data = project;
+        projectList.appendChild(card);
+      });
+    }
+
+      function mergeProjects(...groups) {
+        const seen = new Set();
+        const merged = [];
+        groups.flat().forEach((project) => {
+          if (!project || typeof project !== 'object') return;
+        const key = `${project.title ?? 'untitled'}|${project.link ?? ''}`;
+        if (seen.has(key)) return;
+        seen.add(key);
+        merged.push(project);
+        });
+        return merged;
+      }
+
+      function setupControls() {
+        if (loadLocalBtn) {
+          loadLocalBtn.addEventListener('click', () => {
+            const localData = getStoredProjects();
+            renderProjects(localData.length ? localData : defaultProjects);
+          });
+        }
+
+        if (loadRemoteBtn) {
+          loadRemoteBtn.addEventListener('click', async () => {
+            const remoteData = await getJsonBinProjects();
+            renderProjects(remoteData.length ? remoteData : defaultProjects);
+          });
+        }
+      }
+
+      renderProjects(defaultProjects);
+
+      (async () => {
+        setupControls();
+        const enrichedProjects = mergeProjects(
+          getStoredProjects(),
+          await getJsonBinProjects(),
+          defaultProjects,
+        );
+      renderProjects(enrichedProjects);
+      saveProjectsToLocal(enrichedProjects);
+      await syncProjectsToJsonBin(enrichedProjects);
+    })();
+  </script>
 
   <script>
     (function(){
