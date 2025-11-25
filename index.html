@@ -148,6 +148,7 @@
     const JSONBIN_ENDPOINT = 'https://api.jsonbin.io/v3/b/6924f88243b1c97be9c32339';
     const JSONBIN_READ_KEY = '';
     const JSONBIN_WRITE_KEY = '$2a$10$nKCqesAirFGeEpGQOKLo1eVE.TytqXtMUH1JM.H.5fUvbe0TQnJT.';
+    let localLoadFailed = false;
     const loadLocalBtn = document.getElementById('load-local');
     const loadRemoteBtn = document.getElementById('load-remote');
 
@@ -425,6 +426,7 @@
         return Array.isArray(parsed) ? parsed : [];
       } catch (error) {
         console.info('Unable to load projects from localStorage.', error);
+        localLoadFailed = true;
         return [];
       }
     }
@@ -442,23 +444,6 @@
       } catch (error) {
         console.info('JSONBin feed unavailable.', error);
         return [];
-      }
-    }
-
-    async function syncProjectsToJsonBin(projects) {
-      if (!JSONBIN_ENDPOINT || !JSONBIN_WRITE_KEY) return;
-      try {
-        await fetch(JSONBIN_ENDPOINT, {
-          method: 'PUT',
-          headers: {
-            'Content-Type': 'application/json',
-            'X-Master-Key': JSONBIN_WRITE_KEY,
-            'X-Bin-Versioning': 'false',
-          },
-          body: JSON.stringify(projects),
-        });
-      } catch (error) {
-        console.info('Unable to persist projects to JSONBin.', error);
       }
     }
 
@@ -505,14 +490,11 @@
 
       (async () => {
         setupControls();
-        const enrichedProjects = mergeProjects(
-          getStoredProjects(),
-          await getJsonBinProjects(),
-          defaultProjects,
-        );
+      const storedProjects = getStoredProjects();
+      const remoteProjects = localLoadFailed ? [] : await getJsonBinProjects();
+      const enrichedProjects = mergeProjects(storedProjects, remoteProjects, defaultProjects);
       renderProjects(enrichedProjects);
       saveProjectsToLocal(enrichedProjects);
-      await syncProjectsToJsonBin(enrichedProjects);
     })();
   </script>
 
