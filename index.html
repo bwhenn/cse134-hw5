@@ -19,19 +19,16 @@
     }
 
     .project-grid {
-      display: flex;
-      flex-wrap: wrap;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
       gap: 1.5rem;
       margin-top: 1.25rem;
       padding: 0;
       list-style: none;
-      align-items: stretch;
     }
 
     .project-grid project-card {
-      flex: 1 1 18rem;
-      min-width: 16rem;
-      max-width: 26rem;
+      width: 100%;
     }
 
     .projects-intro {

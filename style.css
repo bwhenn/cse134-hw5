@@ -236,3 +236,24 @@ img, svg, video{ max-width: 100%; height: auto; display: block; }
   .cards > li{ flex-basis: calc(33.333% - .67rem); }
   .experience-images figure{ flex-basis: 32%; }
 }
+
+/* Inline project controls */
+.project-controls button {
+  padding: .55rem .9rem;
+  border-radius: .7rem;
+  border: 1px solid var(--border);
+  background: color-mix(in oklab, var(--brand), transparent 88%);
+  color: var(--text);
+  cursor: pointer;
+  transition: transform 120ms ease, background-color 160ms ease;
+}
+
+.project-controls button:hover {
+  background: color-mix(in oklab, var(--brand), transparent 82%);
+}
+
+.project-controls button:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  transform: translateY(-1px);
+}
